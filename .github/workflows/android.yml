@@ -1,97 +1,106 @@
-name: Build ARROWIX 3D Android APK
+name: Build ARROWIX 3D Android test APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'ARROW-FLOW-3D-source.zip'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - 'scripts/**'
+      - 'scenes/**'
       - '.github/workflows/android.yml'
 
 jobs:
   android:
-    runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract and prepare project
+      - name: Install system dependencies and Godot 4.5.2
+        shell: bash
         run: |
-          unzip -o ARROW-FLOW-3D-source.zip -d .
-          test -f project.godot
-          test -f scripts/main.gd
-          test -f export_presets.cfg
-          if grep -q 'import_etc2_astc=false' project.godot; then
-            sed -i 's/import_etc2_astc=false/import_etc2_astc=true/' project.godot
-          elif ! grep -q 'import_etc2_astc=true' project.godot; then
-            if grep -q '^\[rendering\]' project.godot; then
-              sed -i '/^\[rendering\]/a textures/vram_compression/import_etc2_astc=true' project.godot
-            else
-              printf '\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' >> project.godot
-            fi
-          fi
-          grep 'import_etc2_astc' project.godot
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk curl unzip zip libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6 libgl1 libasound2t64
+          curl -fL https://github.com/godotengine/godot/releases/download/4.5.2-stable/Godot_v4.5.2-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /opt/godot
+          sudo install -m 0755 /opt/godot/Godot_v4.5.2-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
 
-      - name: Prepare Java, Android SDK and Godot templates
-        run: |
-          apt-get update
-          apt-get install -y openjdk-17-jdk curl unzip
-          export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+          JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-          SDK_ROOT="/usr/lib/android-sdk"
+
+      - name: Install Android SDK 36
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$HOME/android-sdk"
           mkdir -p "$SDK_ROOT/cmdline-tools" "$HOME/.android"
-          if ! command -v sdkmanager >/dev/null 2>&1; then
-            curl -fL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-tools.zip
-            mkdir -p /tmp/android-tools
-            unzip -q /tmp/android-tools.zip -d /tmp/android-tools
-            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
-            cp -a /tmp/android-tools/cmdline-tools/. "$SDK_ROOT/cmdline-tools/latest/"
-            export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
-          else
-            SDKMANAGER="$(command -v sdkmanager)"
-            export PATH="$(dirname "$SDKMANAGER"):$SDK_ROOT/platform-tools:$PATH"
-          fi
+          curl -fL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-tools.zip
+          mkdir -p /tmp/android-tools
+          unzip -q /tmp/android-tools.zip -d /tmp/android-tools
+          mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+          cp -a /tmp/android-tools/cmdline-tools/. "$SDK_ROOT/cmdline-tools/latest/"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
           yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
-          sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
-          curl -fL "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz" -o /tmp/godot-templates.tpz
+          sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install AdMob plugin v5.1.0 and Android template
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.1.0/poing-godot-admob-v5.1.0.zip -o /tmp/admob-plugin.zip
+          unzip -oq /tmp/admob-plugin.zip -d .
+          test -f addons/admob/plugin.cfg
+          mkdir -p addons/admob/android/bin
+          curl -fL https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.1.0/android-template-v4.5.2.zip -o /tmp/admob-android.zip
+          unzip -oq /tmp/admob-android.zip -d addons/admob/android/bin
+
+      - name: Install Godot export templates and Android build template
+        shell: bash
+        run: |
+          set -euo pipefail
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.5.2.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          curl -fL https://github.com/godotengine/godot/releases/download/4.5.2-stable/Godot_v4.5.2-stable_export_templates.tpz -o /tmp/godot-templates.tpz
           unzip -qo /tmp/godot-templates.tpz -d /tmp/godot-templates
-          cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          cp -a /tmp/godot-templates/templates/. "$TEMPLATE_DIR/"
+
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
           keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
-          mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOG
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/java_sdk_path = "$JAVA_HOME"
-          export/android/android_sdk_path = "$SDK_ROOT"
+          export/android/android_sdk_path = "$HOME/android-sdk"
           export/android/debug_keystore = "$HOME/.android/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
-          EOF
-          echo "Configured Android SDK at: $SDK_ROOT"
-          test -d "$SDK_ROOT/platforms/android-34"
-          test -d "$SDK_ROOT/build-tools/34.0.0"
-          test -x "$SDK_ROOT/build-tools/34.0.0/apksigner"
-          "$SDK_ROOT/build-tools/34.0.0/apksigner" version
+          EOG
 
-      - name: Validate and export Android APK
+          godot --headless --editor --path . --quit
+          godot --headless --path . --install-android-build-template
+
+      - name: Validate project and export debug APK
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p build
           godot --headless --editor --path . --quit
-          godot --headless --verbose --path . --export-debug "Android" build/ARROWIX-3D-debug.apk 2>&1 | tee /tmp/godot-export.log
-          test -s build/ARROWIX-3D-debug.apk
-          "$ANDROID_SDK_ROOT/build-tools/34.0.0/apksigner" verify --verbose build/ARROWIX-3D-debug.apk
-          sha256sum build/ARROWIX-3D-debug.apk
+          godot --headless --verbose --path . --export-debug "Android" build/ARROWIX-3D-test.apk 2>&1 | tee /tmp/godot-export.log
+          test -s build/ARROWIX-3D-test.apk
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify --verbose build/ARROWIX-3D-test.apk
+          sha256sum build/ARROWIX-3D-test.apk
 
-      - name: Upload APK artifact
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: ARROWIX-3D-Android-APK
-          path: build/ARROWIX-3D-debug.apk
+          name: ARROWIX-3D-Android-test-APK
+          path: build/ARROWIX-3D-test.apk
           if-no-files-found: error
           retention-days: 14
