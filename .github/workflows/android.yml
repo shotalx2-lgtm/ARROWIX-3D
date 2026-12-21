@@ -39,7 +39,7 @@ jobs:
           apt-get install -y openjdk-17-jdk curl unzip
           export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-          SDK_ROOT="\${ANDROID_SDK_ROOT:-\${ANDROID_HOME:-/usr/lib/android-sdk}}"
+          SDK_ROOT="/usr/lib/android-sdk"
           mkdir -p "$SDK_ROOT/cmdline-tools" "$HOME/.android"
           if ! command -v sdkmanager >/dev/null 2>&1; then
             curl -fL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-tools.zip
@@ -76,6 +76,8 @@ jobs:
           echo "Configured Android SDK at: $SDK_ROOT"
           test -d "$SDK_ROOT/platforms/android-34"
           test -d "$SDK_ROOT/build-tools/34.0.0"
+          test -x "$SDK_ROOT/build-tools/34.0.0/apksigner"
+          "$SDK_ROOT/build-tools/34.0.0/apksigner" version
 
       - name: Validate and export Android APK
         run: |
