@@ -22,7 +22,15 @@ jobs:
           test -f project.godot
           test -f scripts/main.gd
           test -f export_presets.cfg
-          grep -q 'import_etc2_astc=true' project.godot || sed -i '/^\[rendering\]/a textures/vram_compression/import_etc2_astc=true' project.godot
+          if grep -q 'import_etc2_astc=false' project.godot; then
+            sed -i 's/import_etc2_astc=false/import_etc2_astc=true/' project.godot
+          elif ! grep -q 'import_etc2_astc=true' project.godot; then
+            if grep -q '^\[rendering\]' project.godot; then
+              sed -i '/^\[rendering\]/a textures/vram_compression/import_etc2_astc=true' project.godot
+            else
+              printf '\n[rendering]\ntextures/vram_compression/import_etc2_astc=true\n' >> project.godot
+            fi
+          fi
           grep 'import_etc2_astc' project.godot
 
       - name: Prepare Java, Android SDK and Godot templates
@@ -31,7 +39,7 @@ jobs:
           apt-get install -y openjdk-17-jdk curl unzip
           export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-          SDK_ROOT="$ANDROID_SDK_ROOT"
+          SDK_ROOT="\${ANDROID_SDK_ROOT:-\${ANDROID_HOME:-/usr/lib/android-sdk}}"
           mkdir -p "$SDK_ROOT/cmdline-tools" "$HOME/.android"
           if ! command -v sdkmanager >/dev/null 2>&1; then
             curl -fL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/android-tools.zip
@@ -65,6 +73,9 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
+          echo "Configured Android SDK at: $SDK_ROOT"
+          test -d "$SDK_ROOT/platforms/android-34"
+          test -d "$SDK_ROOT/build-tools/34.0.0"
 
       - name: Validate and export Android APK
         run: |
