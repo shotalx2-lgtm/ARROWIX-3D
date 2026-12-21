@@ -64,6 +64,25 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
+      - name: Diagnose project and Android preset
+        run: |
+          echo '===== project.godot ====='
+          cat project.godot
+          echo '===== export_presets.cfg ====='
+          cat export_presets.cfg
+          echo '===== README.md ====='
+          cat README.md
+          echo '===== scenes/Main.tscn ====='
+          cat scenes/Main.tscn
+          echo '===== scripts/main.gd ====='
+          cat scripts/main.gd
+          echo '===== Godot editor validation ====='
+          godot --headless --editor --path . --quit --verbose 2>&1 | tee /tmp/godot-editor-check.log || true
+          echo '===== Android export validation ====='
+          godot --headless --verbose --path . --export-debug "Android" build/ARROWIX-3D-debug.apk 2>&1 | tee /tmp/godot-export-check.log || true
+          echo '===== validation error summary ====='
+          grep -Ei 'error|warning|invalid|not found|missing|configuration' /tmp/godot-editor-check.log /tmp/godot-export-check.log || true
+
       - name: Export Android APK
         run: |
           mkdir -p build
