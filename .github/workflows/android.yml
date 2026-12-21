@@ -85,7 +85,8 @@ jobs:
           godot --headless --editor --path . --quit
           godot --headless --verbose --path . --export-debug "Android" build/ARROWIX-3D-debug.apk 2>&1 | tee /tmp/godot-export.log
           test -s build/ARROWIX-3D-debug.apk
-          file build/ARROWIX-3D-debug.apk
+          "$SDK_ROOT/build-tools/34.0.0/apksigner" verify --verbose build/ARROWIX-3D-debug.apk
+          sha256sum build/ARROWIX-3D-debug.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
