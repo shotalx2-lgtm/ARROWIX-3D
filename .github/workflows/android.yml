@@ -1,0 +1,35 @@
+name: Build ARROWIX 3D Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ARROW-FLOW-3D-source.zip'
+      - '.github/workflows/android.yml'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract game project
+        run: |
+          unzip -o ARROW-FLOW-3D-source.zip -d .
+          test -f project.godot
+          test -f scripts/main.gd
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/ARROWIX-3D-debug.apk
+      - name: Verify APK
+        run: test -s build/ARROWIX-3D-debug.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARROWIX-3D-Android-APK
+          path: build/ARROWIX-3D-debug.apk
+          if-no-files-found: error
+          retention-days: 14
