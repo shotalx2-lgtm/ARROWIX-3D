@@ -61,6 +61,7 @@ func _setup_world() -> void:
 
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.position = Vector3(0, 10, 8)
 	camera.look_at(Vector3.ZERO, Vector3.UP)
 	camera.current = true
