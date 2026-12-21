@@ -10,6 +10,7 @@ var level: int = 1
 var coins: int = 100
 var language: String = "ar"
 var arrows: Array[Dictionary] = []
+var restored_arrows: Array[Dictionary] = []
 var history: Array = []
 var grid_size: int = 4
 var rng := RandomNumberGenerator.new()
@@ -233,7 +234,11 @@ func _load_level() -> void:
 	next_button.visible = false
 	grid_size = _grid_size_for_level(level)
 	rng.seed = int(level) * 7919 + 202601
-	arrows = _generate_solvable_level(level)
+	if not restored_arrows.is_empty():
+		arrows = restored_arrows.duplicate(true)
+		restored_arrows.clear()
+	else:
+		arrows = _generate_solvable_level(level)
 	history.clear()
 	_build_board()
 	_update_camera()
@@ -447,6 +452,7 @@ func _try_remove_arrow(index: int) -> void:
 	var travel := _direction(int(item.dir))
 	var target := arrow_node.position + Vector3(travel.x, 0, travel.y) * (grid_size + 3) * CELL
 	arrows.remove_at(index)
+	_save_game()
 	var tween := create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(arrow_node, "position", target, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
@@ -473,6 +479,7 @@ func _undo() -> void:
 	arrows.clear()
 	for item in previous:
 		arrows.append({"cell": item.cell, "dir": item.dir})
+	_save_game()
 	_build_board()
 	_update_ui()
 	status_label.text = _tr("تم التراجع عن آخر حركة.", "Last move undone.")
@@ -621,6 +628,11 @@ func _save_game() -> void:
 	config.set_value("player", "coins", coins)
 	config.set_value("player", "language", language)
 	config.set_value("player", "last_daily_day", last_daily_day)
+	var stored_board: Array[Dictionary] = []
+	for item in arrows:
+		var cell: Vector2i = item.cell
+		stored_board.append({"x": cell.x, "y": cell.y, "dir": int(item.dir)})
+	config.set_value("player", "board", stored_board)
 	config.save(SAVE_PATH)
 
 
@@ -632,3 +644,14 @@ func _load_game() -> void:
 	coins = maxi(0, int(config.get_value("player", "coins", 100)))
 	language = str(config.get_value("player", "language", "ar"))
 	last_daily_day = int(config.get_value("player", "last_daily_day", -1))
+	var stored_board: Array = config.get_value("player", "board", [])
+	for item in stored_board:
+		if item is Dictionary and item.has("x") and item.has("y") and item.has("dir"):
+			var cell := Vector2i(int(item.x), int(item.y))
+			if _inside_for_saved_level(cell, level):
+				restored_arrows.append({"cell": cell, "dir": clampi(int(item.dir), 0, 3)})
+
+
+func _inside_for_saved_level(cell: Vector2i, saved_level: int) -> bool:
+	var size := _grid_size_for_level(saved_level)
+	return cell.x >= 0 and cell.y >= 0 and cell.x < size and cell.y < size
