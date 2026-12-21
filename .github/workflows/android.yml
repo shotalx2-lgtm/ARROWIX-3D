@@ -1,5 +1,9 @@
 name: Build ARROWIX 3D Android test APK
 
+concurrency:
+  group: arrowix-android-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
