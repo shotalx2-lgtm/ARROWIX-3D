@@ -55,7 +55,10 @@ jobs:
         run: |
           set -euo pipefail
           curl -fL https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.1.0/poing-godot-admob-v5.1.0.zip -o /tmp/admob-plugin.zip
-          unzip -oq /tmp/admob-plugin.zip -d .
+          mkdir -p /tmp/admob-plugin
+          unzip -oq /tmp/admob-plugin.zip -d /tmp/admob-plugin
+          test -f /tmp/admob-plugin/poing-godot-admob/addons/admob/plugin.cfg
+          cp -a /tmp/admob-plugin/poing-godot-admob/addons .
           test -f addons/admob/plugin.cfg
           mkdir -p addons/admob/android/bin
           curl -fL https://github.com/poingstudios/godot-admob-plugin/releases/download/v5.1.0/android-template-v4.5.2.zip -o /tmp/admob-android.zip
